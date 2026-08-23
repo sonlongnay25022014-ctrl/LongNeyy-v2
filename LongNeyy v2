@@ -1,0 +1,1010 @@
+-- Kiểm tra xem game đã load xong chưa
+repeat task.wait() until game:IsLoaded()
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Terrain = workspace:FindFirstChildOfClass("Terrain")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local Mouse = LocalPlayer:GetMouse()
+
+-- Load thư viện Rayfield UI
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- Biến lưu trạng thái cấu hình
+getgenv().LongNeyySettings = {
+    ShowFOV = false,
+    FovSize = 150,
+    AimbotEnabled = false,
+    SilentAimEnabled = false,
+    TriggerbotEnabled = false,
+    KillAuraEnabled = false,
+    KillAuraRange = 25,
+    TeamCheck = true, -- Bật lọc đồng đội thông minh (All-Game)
+    WallCheck = true,
+    TargetPart = "Head",
+    Smoothness = 1,
+    
+    BoxESP = false,
+    SkeletonESP = false,
+    NameESP = false,
+    HealthBar = false,
+    Tracers = false,
+    EnemyCounter = false,
+    FPSCounter = true,
+
+    HitboxEnabled = false,
+    HitboxSize = 4,
+    HitboxPart = "HumanoidRootPart",
+
+    SpinbotEnabled = false,
+    SpinbotSpeed = 50,
+
+    FPSBoost = false,
+    CementMap = false,
+
+    FreecamEnabled = false,
+    FreecamSpeed = 50,
+    NoclipEnabled = false
+}
+
+local FreecamConnection = nil
+local lastTriggerTick = 0
+local lastAuraTick = 0
+
+-- Tạo cửa sổ chính với tiêu đề khởi động là LongNeyy
+local Window = Rayfield:CreateWindow({
+   Name = "LongNeyy HUB (All Games)",
+   LoadingTitle = "LongNeyy Universal Script",
+   LoadingSubtitle = "by LongNeyy - Rainbow Edition",
+   ConfigurationSaving = { Enabled = false },
+   Theme = "Default"
+})
+
+-- Tạo Tabs
+local VisualTab = Window:CreateTab("Visuals", 4483362458)
+local AimbotTab = Window:CreateTab("Aimbot & Combat", 4483345998)
+local HitboxTab = Window:CreateTab("Hitbox", 6023426915)
+local TeleportTab = Window:CreateTab("Teleport", 7072718370)
+local MiscTab = Window:CreateTab("Misc & FPS", 6023426915)
+local CreditsTab = Window:CreateTab("Credits", 6023426915)
+
+-- ==================== CÀI ĐẶT VISUALS ====================
+VisualTab:CreateSection("ESP FEATURES")
+
+VisualTab:CreateToggle({
+   Name = "Box & Highlight ESP (Bảy màu)",
+   CurrentValue = false,
+   Flag = "BoxESP",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.BoxESP = Value
+   end,
+})
+
+VisualTab:CreateToggle({
+   Name = "Skeleton ESP (Khung xương)",
+   CurrentValue = false,
+   Flag = "SkeletonESP",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.SkeletonESP = Value
+   end,
+})
+
+VisualTab:CreateToggle({
+   Name = "Name & Distance ESP (Tên & Khoảng cách)",
+   CurrentValue = false,
+   Flag = "NameESP",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.NameESP = Value
+   end,
+})
+
+VisualTab:CreateToggle({
+   Name = "Tracer Lines",
+   CurrentValue = false,
+   Flag = "Tracers",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.Tracers = Value
+   end,
+})
+
+VisualTab:CreateToggle({
+   Name = "Enemy Counter (Hiện số người chơi)",
+   CurrentValue = false,
+   Flag = "EnemyCounter",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.EnemyCounter = Value
+   end,
+})
+
+VisualTab:CreateToggle({
+   Name = "FPS Counter (Hiện FPS bảy màu)",
+   CurrentValue = true,
+   Flag = "FPSCounter",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.FPSCounter = Value
+   end,
+})
+
+VisualTab:CreateSection("FOV SETTINGS")
+
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Visible = false
+FOVCircle.Transparency = 0.7
+FOVCircle.Thickness = 1.5
+FOVCircle.Color = Color3.fromRGB(255, 0, 0)
+FOVCircle.Filled = false
+
+VisualTab:CreateToggle({
+   Name = "Show FOV (Center - Bảy màu)",
+   CurrentValue = false,
+   Flag = "ShowFOV",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.ShowFOV = Value
+      FOVCircle.Visible = Value
+   end,
+})
+
+VisualTab:CreateSlider({
+   Name = "Fov Size",
+   Range = {50, 400},
+   Increment = 5,
+   Suffix = "px",
+   CurrentValue = 150,
+   Flag = "FovSliderFlag",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.FovSize = Value
+      FOVCircle.Radius = Value
+   end,
+})
+
+-- ==================== CÀI ĐẶT AIMBOT & COMBAT ====================
+AimbotTab:CreateSection("COMBAT CONFIG")
+
+AimbotTab:CreateToggle({
+   Name = "Enable Aimbot (Ghìm chặt mục tiêu)",
+   CurrentValue = false,
+   Flag = "AimbotToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.AimbotEnabled = Value
+   end,
+})
+
+AimbotTab:CreateToggle({
+   Name = "Silent Aim (Bẻ hướng đạn tự động)",
+   CurrentValue = false,
+   Flag = "SilentAimToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.SilentAimEnabled = Value
+   end,
+})
+
+AimbotTab:CreateToggle({
+   Name = "Triggerbot (Tự động bóp cò khi lia qua địch)",
+   CurrentValue = false,
+   Flag = "TriggerbotToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.TriggerbotEnabled = Value
+   end,
+})
+
+AimbotTab:CreateSection("KILL AURA & SPINBOT")
+
+AimbotTab:CreateToggle({
+   Name = "Kill Aura (Tự động tấn công địch xung quanh)",
+   CurrentValue = false,
+   Flag = "KillAuraToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.KillAuraEnabled = Value
+   end,
+})
+
+AimbotTab:CreateSlider({
+   Name = "Kill Aura Range (Phạm vi đánh)",
+   Range = {10, 50},
+   Increment = 5,
+   Suffix = " studs",
+   CurrentValue = 25,
+   Flag = "KillAuraRangeSlider",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.KillAuraRange = Value
+   end,
+})
+
+AimbotTab:CreateToggle({
+   Name = "Spinbot (Xoay vòng tròn chống bắt tâm)",
+   CurrentValue = false,
+   Flag = "SpinbotToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.SpinbotEnabled = Value
+   end,
+})
+
+AimbotTab:CreateSlider({
+   Name = "Spinbot Speed",
+   Range = {10, 200},
+   Increment = 10,
+   Suffix = "",
+   CurrentValue = 50,
+   Flag = "SpinbotSpeedSlider",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.SpinbotSpeed = Value
+   end,
+})
+
+AimbotTab:CreateSection("TARGET FILTERS (ALL GAME)")
+
+AimbotTab:CreateToggle({
+   Name = "Team Check (Thông minh - Không aim đồng đội)",
+   CurrentValue = true,
+   Flag = "TeamCheckToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.TeamCheck = Value
+   end,
+})
+
+AimbotTab:CreateToggle({
+   Name = "Wall Check (Không aim xuyên tường)",
+   CurrentValue = true,
+   Flag = "WallCheckToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.WallCheck = Value
+   end,
+})
+
+AimbotTab:CreateDropdown({
+   Name = "Target Part",
+   Options = {"Head", "HumanoidRootPart"},
+   CurrentOption = "Head",
+   Flag = "AimbotPart",
+   Callback = function(Option)
+      getgenv().LongNeyySettings.TargetPart = Option
+   end,
+})
+
+AimbotTab:CreateSlider({
+   Name = "Smoothness (Độ mượt/Ghim tâm)",
+   Range = {1, 10},
+   Increment = 1,
+   Suffix = "x",
+   CurrentValue = 1,
+   Flag = "AimbotSmooth",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.Smoothness = Value
+   end,
+})
+
+-- ==================== CÀI ĐẶT HITBOX EXTENDER ====================
+HitboxTab:CreateSection("HITBOX SETTINGS")
+
+HitboxTab:CreateToggle({
+   Name = "Enable Hitbox Expander",
+   CurrentValue = false,
+   Flag = "HitboxToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.HitboxEnabled = Value
+   end,
+})
+
+HitboxTab:CreateDropdown({
+   Name = "Hitbox Part",
+   Options = {"HumanoidRootPart", "Head"},
+   CurrentOption = "HumanoidRootPart",
+   Flag = "HitboxPartDropdown",
+   Callback = function(Option)
+      getgenv().LongNeyySettings.HitboxPart = Option
+   end,
+})
+
+HitboxTab:CreateSlider({
+   Name = "Hitbox Size",
+   Range = {2, 50},
+   Increment = 1,
+   Suffix = " studs",
+   CurrentValue = 4,
+   Flag = "HitboxSizeSlider",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.HitboxSize = Value
+   end,
+})
+
+-- ==================== CÀI ĐẶT TELEPORT TO PLAYERS ====================
+TeleportTab:CreateSection("PLAYER TELEPORTATION")
+
+local playerDropdownOptions = {}
+local selectedTargetName = ""
+
+local function GetPlayerList()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            table.insert(list, p.Name)
+        end
+    end
+    if #list == 0 then table.insert(list, "Không có ai") end
+    return list
+end
+
+playerDropdownOptions = GetPlayerList()
+
+Players.PlayerAdded:Connect(function()
+    playerDropdownOptions = GetPlayerList()
+end)
+
+Players.PlayerRemoving:Connect(function()
+    playerDropdownOptions = GetPlayerList()
+end)
+
+local PlayerDropdown = TeleportTab:CreateDropdown({
+   Name = "Chọn Người Chơi",
+   Options = playerDropdownOptions,
+   CurrentOption = playerDropdownOptions[1] or "",
+   Flag = "SelectPlayerDropdown",
+   Callback = function(Option)
+      selectedTargetName = Option
+   end,
+})
+
+TeleportTab:CreateButton({
+   Name = "Dịch chuyển tới Người Chơi Đã Chọn",
+   Callback = function()
+      local targetPlayer = Players:FindFirstChild(selectedTargetName)
+      if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+         local char = LocalPlayer.Character
+         if char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = targetPlayer.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+            Rayfield:Notify({Title = "Thành công", Content = "Đã tele tới chỗ " .. targetPlayer.Name, Duration = 3})
+         end
+      else
+         Rayfield:Notify({Title = "Lỗi", Content = "Không tìm thấy nhân vật hoặc chưa chọn đúng người chơi!", Duration = 3})
+      end
+   end,
+})
+
+TeleportTab:CreateButton({
+   Name = "Làm mới danh sách người chơi",
+   Callback = function()
+      playerDropdownOptions = GetPlayerList()
+      PlayerDropdown:Refresh(playerDropdownOptions, true)
+      Rayfield:Notify({Title = "Thành công", Content = "Đã làm mới danh sách người chơi!", Duration = 2})
+   end,
+})
+
+-- ==================== CÀI ĐẶT CREDITS ====================
+CreditsTab:CreateSection("INFORMATION & CREDITS")
+
+CreditsTab:CreateButton({
+   Name = "Tác giả: by LongNeyy (Nhấn để copy)",
+   Callback = function()
+      pcall(function()
+         setclipboard("LongNeyy")
+      end)
+      Rayfield:Notify({Title = "Copied!", Content = "Đã sao chép tên tác giả vào Clipboard!", Duration = 3})
+   end,
+})
+
+CreditsTab:CreateButton({
+   Name = "TikTok ID: @maruhub.7 (Nhấn để copy)",
+   Callback = function()
+      pcall(function()
+         setclipboard("@maruhub.7")
+      end)
+      Rayfield:Notify({Title = "Copied!", Content = "Đã sao chép TikTok ID (@maruhub.7) vào Clipboard!", Duration = 3})
+   end,
+})
+
+-- ==================== CÀI ĐẶT MISC ====================
+MiscTab:CreateSection("THEME CUSTOMIZER (ĐỔI MÀU GIAO DIỆN)")
+
+MiscTab:CreateDropdown({
+   Name = "Chọn Màu Giao Diện (Theme)",
+   Options = {"Default", "Amber", "Amethyst", "Bloom", "DarkBlue", "Green", "Light", "Ocean", "Serenity"},
+   CurrentOption = "Default",
+   Flag = "ThemeDropdown",
+   Callback = function(Option)
+      pcall(function()
+         Window.ModifyTheme(Option)
+      end)
+   end,
+})
+
+MiscTab:CreateSection("MOVEMENT & CAMERA")
+
+MiscTab:CreateToggle({
+   Name = "Noclip (Đi xuyên tường)",
+   CurrentValue = false,
+   Flag = "NoclipToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.NoclipEnabled = Value
+   end,
+})
+
+MiscTab:CreateToggle({
+   Name = "Enable Freecam (Dùng WASD di chuyển)",
+   CurrentValue = false,
+   Flag = "FreecamToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.FreecamEnabled = Value
+      local char = LocalPlayer.Character
+      if char and char:FindFirstChild("HumanoidRootPart") then
+         local rootPart = char.HumanoidRootPart
+         if Value then
+            local cameraPos = Camera.CFrame.Position
+            rootPart.Anchored = true
+            
+            if FreecamConnection then FreecamConnection:Disconnect() end
+            
+            FreecamConnection = RunService.RenderStepped:Connect(function(dt)
+               Camera.CameraType = Enum.CameraType.Scriptable
+               
+               local moveDir = Vector3.new(0, 0, 0)
+               if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + Vector3.new(0, 0, -1) end
+               if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir + Vector3.new(0, 0, 1) end
+               if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir + Vector3.new(-1, 0, 0) end
+               if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + Vector3.new(1, 0, 0) end
+               if UserInputService:IsKeyDown(Enum.KeyCode.E) then moveDir = moveDir + Vector3.new(0, 1, 0) end
+               if UserInputService:IsKeyDown(Enum.KeyCode.Q) then moveDir = moveDir + Vector3.new(0, -1, 0) end
+
+               local camCFrame = Camera.CFrame
+               if moveDir.Magnitude > 0 then
+                  moveDir = moveDir.Unit
+                  cameraPos = cameraPos + (camCFrame:VectorToWorldSpace(moveDir) * getgenv().LongNeyySettings.FreecamSpeed * dt)
+               end
+
+               Camera.CFrame = CFrame.new(cameraPos) * camCFrame.Rotation
+            end)
+         else
+            rootPart.Anchored = false
+            if FreecamConnection then FreecamConnection:Disconnect() end
+            Camera.CameraType = Enum.CameraType.Custom
+            Camera.CameraSubject = char:FindFirstChild("Humanoid")
+         end
+      end
+   end,
+})
+
+MiscTab:CreateSlider({
+   Name = "Tốc độ Freecam",
+   Range = {10, 200},
+   Increment = 5,
+   Suffix = " studs",
+   CurrentValue = 50,
+   Flag = "FreecamSpeedSlider",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.FreecamSpeed = Value
+   end,
+})
+
+MiscTab:CreateButton({
+   Name = "Teleport tới chỗ Camera (Đến vị trí Freecam)",
+   Callback = function()
+      local char = LocalPlayer.Character
+      if char and char:FindFirstChild("HumanoidRootPart") then
+         char.HumanoidRootPart.CFrame = Camera.CFrame
+         Rayfield:Notify({Title = "Thành công", Content = "Đã dịch chuyển nhân vật tới vị trí Camera!", Duration = 3})
+      end
+   end,
+})
+
+MiscTab:CreateSection("PERFORMANCE BOOST")
+
+MiscTab:CreateToggle({
+   Name = "Unlock 120 FPS",
+   CurrentValue = false,
+   Flag = "FPSBoostToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.FPSBoost = Value
+      if Value then
+         pcall(function() setfpscap(120) end)
+      else
+         pcall(function() setfpscap(60) end)
+      end
+   end,
+})
+
+MiscTab:CreateToggle({
+   Name = "Fix Lag (Map Xi Măng Siêu Mạnh)",
+   CurrentValue = false,
+   Flag = "CementMapToggle",
+   Callback = function(Value)
+      getgenv().LongNeyySettings.CementMap = Value
+      if Value then
+         for _, v in pairs(workspace:GetDescendants()) do
+            if v:IsA("BasePart") then
+               v.Material = Enum.Material.SmoothPlastic
+               v.Color = Color3.fromRGB(160, 160, 160)
+               v.Reflectance = 0
+            elseif v:IsA("Texture") or v:IsA("Decal") then
+               v.Transparency = 1
+            end
+         end
+         if Terrain then
+            Terrain.WaterTransparency = 1
+            Terrain.WaterWaveSize = 0
+         end
+         Lighting.GlobalShadows = false
+         Lighting.Brightness = 2
+      else
+         Rayfield:Notify({Title = "Thông báo", Content = "Hãy vào lại game nếu muốn khôi phục vật liệu cũ.", Duration = 4})
+      end
+   end,
+})
+
+-- ==================== TẠO NÚT BẤM ẢO TRÊN MÀN HÌNH ====================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "LongNeyyToggleUI"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = ScreenGui
+ToggleButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+ToggleButton.BorderColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.BorderSizePixel = 2
+ToggleButton.Position = UDim2.new(0, 20, 0, 120)
+ToggleButton.Size = UDim2.new(0, 110, 0, 40)
+ToggleButton.Font = Enum.Font.SourceSansBold
+ToggleButton.Text = "LongNeyy Menu"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 14
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = ToggleButton
+
+local isMenuVisible = true
+ToggleButton.MouseButton1Click:Connect(function()
+   isMenuVisible = not isMenuVisible
+   pcall(function()
+      for _, gui in ipairs(CoreGui:GetChildren()) do
+         if gui:FindFirstChild("Main") or gui.Name:find("Rayfield") then
+            gui.Enabled = isMenuVisible
+         end
+      end
+   end)
+end)
+
+-- ==================== HỆ THỐNG XỬ LÝ LOGIC CHÍNH ====================
+local FPSText = Drawing.new("Text")
+FPSText.Visible = true
+FPSText.Center = false
+FPSText.Outline = true
+FPSText.Font = 2
+FPSText.Size = 18
+FPSText.Position = Vector2.new(20, 20)
+
+local CounterText = Drawing.new("Text")
+CounterText.Visible = false
+CounterText.Center = true
+CounterText.Outline = true
+CounterText.Font = 2
+CounterText.Size = 20
+CounterText.Position = Vector2.new(Camera.ViewportSize.X / 2, 40)
+
+local tracerCache = {}
+local nameCache = {}
+local skeletonCache = {}
+
+local function getHighlight(character)
+    local highlight = character:FindFirstChild("LongNeyyHighlight")
+    if not highlight then
+        highlight = Instance.new("Highlight")
+        highlight.Name = "LongNeyyHighlight"
+        highlight.Parent = character
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.FillTransparency = 0.5
+        highlight.OutlineTransparency = 0
+    end
+    return highlight
+end
+
+local function removeHighlight(character)
+    if character then
+        local hl = character:FindFirstChild("LongNeyyHighlight")
+        if hl then hl:Destroy() end
+    end
+end
+
+-- Hàm lọc đồng đội thông minh (All-Game Universal Check)
+local function IsTeamMate(player)
+    if not getgenv().LongNeyySettings.TeamCheck then return false end
+    
+    -- 1. Kiểm tra bạn bè trong Roblox
+    pcall(function()
+        if LocalPlayer:IsFriendsWith(player.UserId) then
+            return true
+        end
+    end)
+    
+    -- 2. Kiểm tra cùng Team trong Roblox (nếu game có hỗ trợ hệ thống Team chuẩn)
+    if player.Team and LocalPlayer.Team then
+        if player.Team == LocalPlayer.Team then
+            return true
+        end
+    end
+    
+    -- 3. Kiểm tra TeamColor
+    if player.TeamColor and LocalPlayer.TeamColor then
+        if player.TeamColor == LocalPlayer.TeamColor and player.TeamColor ~= BrickColor.new("Medium stone grey") then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- Hàm kiểm tra vật cản (Wall Check)
+local function IsVisible(targetPart)
+    if not getgenv().LongNeyySettings.WallCheck then return true end
+    
+    local origin = Camera.CFrame.Position
+    local direction = targetPart.Position - origin
+    
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+    
+    local ignoreList = {LocalPlayer.Character}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character then table.insert(ignoreList, p.Character) end
+    end
+    raycastParams.FilterDescendantsInstances = ignoreList
+    raycastParams.IgnoreWater = true
+
+    local result = workspace:Raycast(origin, direction, raycastParams)
+    if result then
+        return false
+    end
+    return true
+end
+
+-- Khởi tạo danh sách các đường nối khung xương (R6 và R15)
+local function getSkeletonJoints(character)
+    local head = character:FindFirstChild("Head")
+    local upperTorso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+    local lowerTorso = character:FindFirstChild("LowerTorso") or character:FindFirstChild("Torso")
+    
+    if not head or not upperTorso then return nil end
+
+    local leftUpperArm = character:FindFirstChild("LeftUpperArm")
+    local leftLowerArm = character:FindFirstChild("LeftLowerArm")
+    local leftHand = character:FindFirstChild("LeftHand")
+    
+    local rightUpperArm = character:FindFirstChild("RightUpperArm")
+    local rightLowerArm = character:FindFirstChild("RightLowerArm")
+    local rightHand = character:FindFirstChild("RightHand")
+
+    local leftUpperLeg = character:FindFirstChild("LeftUpperLeg")
+    local leftLowerLeg = character:FindFirstChild("LeftLowerLeg")
+    local leftFoot = character:FindFirstChild("LeftFoot")
+
+    local rightUpperLeg = character:FindFirstChild("RightUpperLeg")
+    local rightLowerLeg = character:FindFirstChild("RightLowerLeg")
+    local rightFoot = character:FindFirstChild("RightFoot")
+
+    if leftUpperArm then
+        return {
+            {head, upperTorso},
+            {upperTorso, leftUpperArm}, {leftUpperArm, leftLowerArm}, {leftLowerArm, leftHand},
+            {upperTorso, rightUpperArm}, {rightUpperArm, rightLowerArm}, {rightLowerArm, rightHand},
+            {upperTorso, lowerTorso},
+            {lowerTorso, leftUpperLeg}, {leftUpperLeg, leftLowerLeg}, {leftLowerLeg, leftFoot},
+            {lowerTorso, rightUpperLeg}, {rightUpperLeg, rightLowerLeg}, {rightLowerLeg, rightFoot}
+        }
+    else
+        local leftArm = character:FindFirstChild("Left Arm")
+        local rightArm = character:FindFirstChild("Right Arm")
+        local leftLeg = character:FindFirstChild("Left Leg")
+        local rightLeg = character:FindFirstChild("Right Leg")
+        if leftArm and rightArm then
+            return {
+                {head, upperTorso},
+                {upperTorso, leftArm},
+                {upperTorso, rightArm},
+                {upperTorso, lowerTorso},
+                {lowerTorso, leftLeg},
+                {lowerTorso, rightLeg}
+            }
+        end
+    end
+    return nil
+end
+
+local function GetClosestPlayerInFOV()
+    local closestPlayer = nil
+    local shortestDistance = getgenv().LongNeyySettings.FovSize
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            if IsTeamMate(player) then continue end
+
+            local character = player.Character
+            local humanoid = character:FindFirstChild("Humanoid")
+            local targetPart = character:FindFirstChild(getgenv().LongNeyySettings.TargetPart)
+
+            if humanoid and humanoid.Health > 0 and targetPart then
+                if IsVisible(targetPart) then
+                    local screenPoint, onScreen = Camera:WorldToViewportPoint(targetPart.Position)
+                    if onScreen then
+                        local mousePos = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+                        local distance = (Vector2.new(screenPoint.X, screenPoint.Y) - mousePos).Magnitude
+                        if distance < shortestDistance then
+                            shortestDistance = distance
+                            closestPlayer = character
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return closestPlayer
+end
+
+-- Vòng lặp RenderStepped xử lý toàn bộ tính năng
+RunService.RenderStepped:Connect(function()
+    local hue = tick() % 5 / 5
+    local rainbowColor = Color3.fromHSV(hue, 1, 1)
+
+    pcall(function()
+        ToggleButton.BorderColor3 = rainbowColor
+        for _, gui in ipairs(CoreGui:GetDescendants()) do
+            if gui:IsA("UIStroke") then
+                gui.Color = rainbowColor
+            end
+        end
+    end)
+
+    if getgenv().LongNeyySettings.ShowFOV then
+        FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+        FOVCircle.Radius = getgenv().LongNeyySettings.FovSize
+        FOVCircle.Color = rainbowColor
+        FOVCircle.Visible = true
+    else
+        FOVCircle.Visible = false
+    end
+
+    if getgenv().LongNeyySettings.FPSCounter then
+        FPSText.Color = rainbowColor
+        FPSText.Visible = true
+    else
+        FPSText.Visible = false
+    end
+
+    if getgenv().LongNeyySettings.NoclipEnabled and LocalPlayer.Character then
+        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+
+    if getgenv().LongNeyySettings.SpinbotEnabled and LocalPlayer.Character then
+        local rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if rootPart then
+            rootPart.CFrame = rootPart.CFrame * CFrame.Angles(0, math.rad(getgenv().LongNeyySettings.SpinbotSpeed), 0)
+        end
+    end
+
+    -- Aimbot Logic
+    if getgenv().LongNeyySettings.AimbotEnabled then
+        local targetChar = GetClosestPlayerInFOV()
+        if targetChar and targetChar:FindFirstChild(getgenv().LongNeyySettings.TargetPart) then
+            local targetPart = targetChar[getgenv().LongNeyySettings.TargetPart]
+            local currentCFrame = Camera.CFrame
+            local targetCFrame = CFrame.new(currentCFrame.Position, targetPart.Position)
+            local smoothValue = math.max(getgenv().LongNeyySettings.Smoothness, 1)
+            Camera.CFrame = currentCFrame:Lerp(targetCFrame, 1 / smoothValue)
+        end
+    end
+
+    -- Triggerbot Logic
+    if getgenv().LongNeyySettings.TriggerbotEnabled then
+        if tick() - lastTriggerTick > 0.1 then
+            lastTriggerTick = tick()
+            local mouseTarget = Mouse.Target
+            if mouseTarget and mouseTarget.Parent then
+                local enemyPlayer = Players:GetPlayerFromCharacter(mouseTarget.Parent)
+                if enemyPlayer and enemyPlayer ~= LocalPlayer then
+                    if not IsTeamMate(enemyPlayer) then
+                        pcall(function() mouse1click() end)
+                    end
+                end
+            end
+        end
+    end
+
+    -- Kill Aura Logic
+    if getgenv().LongNeyySettings.KillAuraEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        if tick() - lastAuraTick > 0.2 then
+            lastAuraTick = tick()
+            local myRoot = LocalPlayer.Character.HumanoidRootPart
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                    if not IsTeamMate(p) then
+                        if IsVisible(p.Character.HumanoidRootPart) then
+                            local dist = (myRoot.Position - p.Character.HumanoidRootPart.Position).Magnitude
+                            if dist <= getgenv().LongNeyySettings.KillAuraRange then
+                                local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                                if hum and hum.Health > 0 then
+                                    pcall(function()
+                                        local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                                        if tool then tool:Activate() end
+                                    end)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Hitbox Expander Logic (All-Game Universal)
+    if getgenv().LongNeyySettings.HitboxEnabled then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and not IsTeamMate(p) and p.Character then
+                local part = p.Character:FindFirstChild(getgenv().LongNeyySettings.HitboxPart)
+                if part then
+                    part.Size = Vector3.new(getgenv().LongNeyySettings.HitboxSize, getgenv().LongNeyySettings.HitboxSize, getgenv().LongNeyySettings.HitboxSize)
+                    part.Transparency = 0.5
+                    part.CanCollide = false
+                end
+            end
+        end
+    end
+
+    -- Visuals ESP, Tracers, Skeleton & Name Loop
+    local activeESPCount = 0
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local isAlly = IsTeamMate(player)
+            if getgenv().LongNeyySettings.TeamCheck and isAlly then
+                removeHighlight(player.Character)
+                if tracerCache[player] then tracerCache[player].Visible = false end
+                if nameCache[player] then nameCache[player].Visible = false end
+                if skeletonCache[player] then
+                    for _, line in pairs(skeletonCache[player]) do line.Visible = false end
+                end
+                continue
+            end
+
+            local character = player.Character
+            local humanoid = character:FindFirstChild("Humanoid")
+            local rootPart = character:FindFirstChild("HumanoidRootPart")
+
+            if not tracerCache[player] then
+                local line = Drawing.new("Line")
+                line.Visible = false
+                line.Thickness = 1
+                tracerCache[player] = line
+            end
+
+            if not nameCache[player] then
+                local txt = Drawing.new("Text")
+                txt.Visible = false
+                txt.Center = true
+                txt.Outline = true
+                txt.Font = 2
+                txt.Size = 13
+                nameCache[player] = txt
+            end
+
+            if not skeletonCache[player] then
+                skeletonCache[player] = {}
+            end
+
+            if humanoid and humanoid.Health > 0 and rootPart then
+                activeESPCount = activeESPCount + 1
+                local highlight = getHighlight(character)
+                
+                if getgenv().LongNeyySettings.BoxESP then
+                    highlight.Enabled = true
+                    highlight.FillColor = rainbowColor
+                    highlight.OutlineColor = rainbowColor
+                else
+                    highlight.Enabled = false
+                end
+
+                local joints = getSkeletonJoints(character)
+                if getgenv().LongNeyySettings.SkeletonESP and joints then
+                    for i, jointPair in ipairs(joints) do
+                        local partA, partB = jointPair[1], jointPair[2]
+                        if partA and partB then
+                            local line = skeletonCache[player][i]
+                            if not line then
+                                line = Drawing.new("Line")
+                                line.Thickness = 1.5
+                                skeletonCache[player][i] = line
+                            end
+
+                            local posA, onScreenA = Camera:WorldToViewportPoint(partA.Position)
+                            local posB, onScreenB = Camera:WorldToViewportPoint(partB.Position)
+
+                            if onScreenA or onScreenB then
+                                line.From = Vector2.new(posA.X, posA.Y)
+                                line.To = Vector2.new(posB.X, posB.Y)
+                                line.Color = rainbowColor
+                                line.Visible = true
+                            else
+                                line.Visible = false
+                            end
+                        end
+                    end
+                else
+                    for _, line in pairs(skeletonCache[player]) do
+                        line.Visible = false
+                    end
+                end
+
+                local tracerLine = tracerCache[player]
+                if getgenv().LongNeyySettings.Tracers then
+                    local screenPos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
+                    if onScreen then
+                        tracerLine.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                        tracerLine.To = Vector2.new(screenPos.X, screenPos.Y)
+                        tracerLine.Color = rainbowColor
+                        tracerLine.Visible = true
+                    else
+                        tracerLine.Visible = false
+                    end
+                else
+                    tracerLine.Visible = false
+                end
+
+                local nameText = nameCache[player]
+                if getgenv().LongNeyySettings.NameESP and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local screenPos, onScreen = Camera:WorldToViewportPoint(rootPart.Position + Vector3.new(0, 2.5, 0))
+                    if onScreen then
+                        local dist = math.floor((LocalPlayer.Character.HumanoidRootPart.Position - rootPart.Position).Magnitude)
+                        nameText.Text = player.Name .. " [" .. dist .. "m]"
+                        nameText.Position = Vector2.new(screenPos.X, screenPos.Y)
+                        nameText.Color = rainbowColor
+                        nameText.Visible = true
+                    else
+                        nameText.Visible = false
+                    end
+                else
+                    nameText.Visible = false
+                end
+            else
+                removeHighlight(character)
+                if tracerCache[player] then tracerCache[player].Visible = false end
+                if nameCache[player] then nameCache[player].Visible = false end
+                if skeletonCache[player] then
+                    for _, line in pairs(skeletonCache[player]) do
+                        line.Visible = false
+                    end
+                end
+            end
+        end
+    end
+
+    if getgenv().LongNeyySettings.EnemyCounter and getgenv().LongNeyySettings.BoxESP then
+        CounterText.Text = "Địch trong tầm: " .. activeESPCount
+        CounterText.Color = rainbowColor
+        CounterText.Visible = true
+    else
+        CounterText.Visible = false
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if player.Character then
+        removeHighlight(player.Character)
+    end
+    if tracerCache[player] then
+        tracerCache[player]:Remove()
+        tracerCache[player] = nil
+    end
+    if nameCache[player] then
+        nameCache[player]:Remove()
+        nameCache[player] = nil
+    end
+    if skeletonCache[player] then
+        for _, line in pairs(skeletonCache[player]) do
+            line:Remove()
+        end
+        skeletonCache[player] = nil
+    end
+end)
